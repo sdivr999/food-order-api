@@ -308,7 +308,9 @@
     }
   ],
   "settings": {
-    "closedDate": "2026-12-12",
-    "soldOut": {}
+    "closedDate": "",
+    "soldOut": {
+      "34": "2026-12-14"
+    }
   }
 }
