@@ -29,6 +29,7 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
 .admin-bar button{background:#856404;color:#fff;border:none;border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;white-space:nowrap;}
 .notice{text-align:center;padding:12px 16px;font-size:14px;line-height:1.6;}
 .notice.closed{background:#e53e3e;color:#fff;font-weight:500;}
+.notice.holiday{background:#fff3cd;color:#856404;font-weight:500;}
 .notice.pre{background:#e3f2e0;color:#2d6a2d;}
 .notice button{margin-top:6px;background:#fff;color:#2d6a2d;border:none;border-radius:20px;padding:6px 16px;font-size:13px;font-weight:700;cursor:pointer;}
 .content{padding:12px 16px;max-width:600px;margin:0 auto;}
@@ -121,11 +122,13 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
   <span>&#9881; 管理模式 <span id="save-status" class="save-status"></span></span>
   <div style="display:flex;gap:6px;flex-wrap:wrap">
     <button onclick="openAddCat()">新增分類</button>
+    <button onclick="openHoliday()">設定公休日</button>
     <button id="close-btn-toggle" onclick="toggleClose()" style="background:#e53e3e">關閉今日點餐</button>
     <button onclick="exitAdmin()">離開</button>
   </div>
 </div>
 <div id="notice" class="notice" style="display:none"></div>
+<div id="holiday-notice" class="notice holiday" style="display:none"></div>
 <div class="content" id="menu-content"></div>
 
 <div class="overlay" id="overlay" onclick="closePanel()"></div>
@@ -161,6 +164,18 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
   <button class="confirm-btn" onclick="saveNewCat()">新增分類</button>
   <button class="cancel-btn" onclick="closePanel()">取消</button>
 </div>
+<div class="panel" id="holiday-panel">
+  <div class="panel-header"><div class="panel-title">設定公休日</div><button class="close-btn" onclick="closePanel()">X</button></div>
+  <div style="font-size:13px;color:#5a7a5a;line-height:1.6">公休日當天客人不能點餐也不能預訂；公休前一天也不開放預訂。週日本來就公休，不用設定。</div>
+  <label class="field-label">開始日期</label>
+  <input class="field-input" id="hol-start" type="date"/>
+  <label class="field-label">結束日期（只休一天可留空）</label>
+  <input class="field-input" id="hol-end" type="date"/>
+  <button class="confirm-btn" onclick="addHoliday()">加入公休日</button>
+  <label class="field-label">已設定的公休日</label>
+  <div id="hol-list"></div>
+  <button class="cancel-btn" onclick="closePanel()">關閉</button>
+</div>
 <div class="success-overlay" id="success-overlay">
   <div class="success-box">
     <div class="success-icon">&#x1F389;</div>
@@ -189,9 +204,9 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
      在後台改了中文名稱或描述後，該欄會自動改回顯示中文，不會出現過時的翻譯 */
 var LANGS=[["zh","中文"],["en","English"],["vi","Tiếng Việt"],["id","Bahasa Indonesia"]];
 var T={
-  zh:{cart:"購物車",today:"今天取餐",pre:"預訂",tomorrow:"明天 ",all:"全部",
+  zh:{closedAll:"&#128683; 今日公休，暫停所有點餐（包含預訂）<br>{d} 恢復營業，造成不便敬請見諒",closedAllAlert:"今日公休，暫停所有點餐（包含預訂），{d} 恢復營業，謝謝！",nextOpen:"下次營業日：{d}",upcoming:"&#128227; 公休公告：{r} 公休，暫停點餐與預訂",preClosed:"很抱歉，目前無法預訂，請查看網站上方的公告。",cart:"購物車",today:"今天取餐",pre:"預訂",tomorrow:"明天 ",all:"全部",
     hoursSun:"今日公休（週日）・可預訂週一",hoursSat:"今日營業：06:30-11:00（週六）",hoursWk:"今日營業：06:30-13:00（平日）",
-    closedSun:"今日公休",closedAll:"&#128683; 今日公休，暫停所有點餐（包含預訂）<br>明天起恢復開放，造成不便敬請見諒",closedAllAlert:"今日公休，暫停所有點餐（包含預訂），請明天再來點餐，謝謝！",closedToday:"&#128683; 今日暫停點餐，造成不便敬請見諒",cutoff:"今日點餐已截止",switchPre:"改為預訂 {d}",
+    closedSun:"今日公休",closedToday:"&#128683; 今日暫停點餐，造成不便敬請見諒",cutoff:"今日點餐已截止",switchPre:"改為預訂 {d}",
     preNotice:"&#128197; 您正在預訂 <b>{d}</b> 的餐點",soldOut:"售完",hot:"熱銷",inCart:"已點 {n} 份",addMore:"再加一份",add:"加入",
     addons:"加料",sauce:"醬料",qty:"數量",addToCart:"加入購物車",myOrder:"我的訂單",emptyCart:"購物車是空的，快去選些美食吧！",
     pickPre:"&#128197; 預訂取餐：",pickToday:"&#128338; 今天取餐：",toPre:"改預訂",toToday:"改今天",itemCount:"品項數量",pcs:"{n} 件",total:"合計",
@@ -203,9 +218,9 @@ var T={
     badPhone:"請輸入正確的手機號碼（09 開頭共 10 碼）",needTime:"請選擇取餐時間！",removedItems:"部分餐點已下架，已從購物車移除，請確認後再下單。",
     closedNow:"很抱歉，今日已暫停點餐，可改為預訂 {d}。",justSoldOut:"部分餐點剛剛售完，已從購物車移除，請確認後再下單。",
     timePassed:"您選的取餐時間已經過了，請重新選擇。",sendFail:"訂單送出失敗，請再試一次，或直接致電店家點餐。"},
-  en:{cart:"Cart",today:"Pick up today",pre:"Pre-order",tomorrow:"Tomorrow ",all:"All",
+  en:{closedAll:"&#128683; Closed today. All ordering, including pre-orders, is paused.<br>We reopen on {d}. Sorry for the inconvenience.",closedAllAlert:"We are closed today. All ordering, including pre-orders, is paused. We reopen on {d}.",nextOpen:"Next open day: {d}",upcoming:"&#128227; Closed on {r}. No orders or pre-orders on these days.",preClosed:"Sorry, pre-orders are not available right now. Please check the notice at the top.",cart:"Cart",today:"Pick up today",pre:"Pre-order",tomorrow:"Tomorrow ",all:"All",
     hoursSun:"Closed today (Sun) · Pre-order for Monday",hoursSat:"Open today 06:30–11:00 (Sat)",hoursWk:"Open today 06:30–13:00 (weekdays)",
-    closedSun:"Closed today",closedAll:"&#128683; Closed today. All ordering, including pre-orders, is paused.<br>Ordering reopens tomorrow. Sorry for the inconvenience.",closedAllAlert:"We are closed today. All ordering, including pre-orders, is paused. Please come back tomorrow.",closedToday:"&#128683; Ordering is paused today. Sorry for the inconvenience.",cutoff:"Ordering for today has closed",switchPre:"Pre-order for {d}",
+    closedSun:"Closed today",closedToday:"&#128683; Ordering is paused today. Sorry for the inconvenience.",cutoff:"Ordering for today has closed",switchPre:"Pre-order for {d}",
     preNotice:"&#128197; You are pre-ordering for <b>{d}</b>",soldOut:"Sold out",hot:"Popular",inCart:"{n} in cart",addMore:"Add another",add:"Add",
     addons:"Add-ons",sauce:"Sauce",qty:"Quantity",addToCart:"Add to cart",myOrder:"My order",emptyCart:"Your cart is empty. Pick something tasty!",
     pickPre:"&#128197; Pre-order pickup: ",pickToday:"&#128338; Pickup today: ",toPre:"Pre-order instead",toToday:"Today instead",itemCount:"Items",pcs:"{n}",total:"Total",
@@ -217,9 +232,9 @@ var T={
     badPhone:"Please enter a valid Taiwan mobile number (10 digits starting with 09).",needTime:"Please choose a pickup time.",removedItems:"Some items are no longer available and were removed from your cart. Please check and order again.",
     closedNow:"Sorry, ordering is paused for today. You can pre-order for {d}.",justSoldOut:"Some items just sold out and were removed from your cart. Please check and order again.",
     timePassed:"The pickup time you chose has passed. Please choose another.",sendFail:"Your order couldn't be sent. Please try again, or call the shop to order."},
-  vi:{cart:"Giỏ hàng",today:"Lấy hôm nay",pre:"Đặt trước",tomorrow:"Ngày mai ",all:"Tất cả",
+  vi:{closedAll:"&#128683; Hôm nay nghỉ, tạm ngưng nhận mọi đơn, kể cả đặt trước.<br>Mở cửa lại vào {d}. Xin lỗi vì sự bất tiện.",closedAllAlert:"Hôm nay nghỉ, tạm ngưng nhận mọi đơn kể cả đặt trước. Mở cửa lại vào {d}.",nextOpen:"Ngày mở cửa tiếp theo: {d}",upcoming:"&#128227; Nghỉ vào {r}, tạm ngưng nhận đơn và đặt trước.",preClosed:"Xin lỗi, hiện không nhận đặt trước. Vui lòng xem thông báo phía trên.",cart:"Giỏ hàng",today:"Lấy hôm nay",pre:"Đặt trước",tomorrow:"Ngày mai ",all:"Tất cả",
     hoursSun:"Hôm nay nghỉ (CN) · Có thể đặt trước cho thứ Hai",hoursSat:"Hôm nay mở cửa 06:30–11:00 (T7)",hoursWk:"Hôm nay mở cửa 06:30–13:00 (ngày thường)",
-    closedSun:"Hôm nay nghỉ",closedAll:"&#128683; Hôm nay nghỉ, tạm ngưng nhận mọi đơn, kể cả đặt trước.<br>Ngày mai sẽ mở lại. Xin lỗi vì sự bất tiện.",closedAllAlert:"Hôm nay nghỉ, tạm ngưng nhận mọi đơn kể cả đặt trước. Vui lòng quay lại vào ngày mai.",closedToday:"&#128683; Hôm nay tạm ngưng nhận đơn, xin lỗi vì sự bất tiện.",cutoff:"Đã hết giờ đặt món hôm nay",switchPre:"Đặt trước cho {d}",
+    closedSun:"Hôm nay nghỉ",closedToday:"&#128683; Hôm nay tạm ngưng nhận đơn, xin lỗi vì sự bất tiện.",cutoff:"Đã hết giờ đặt món hôm nay",switchPre:"Đặt trước cho {d}",
     preNotice:"&#128197; Bạn đang đặt trước món cho <b>{d}</b>",soldOut:"Hết hàng",hot:"Bán chạy",inCart:"Đã chọn {n} phần",addMore:"Thêm phần nữa",add:"Thêm",
     addons:"Thêm topping",sauce:"Nước sốt",qty:"Số lượng",addToCart:"Thêm vào giỏ",myOrder:"Đơn của tôi",emptyCart:"Giỏ hàng trống, hãy chọn món ngon nhé!",
     pickPre:"&#128197; Lấy món đặt trước: ",pickToday:"&#128338; Lấy hôm nay: ",toPre:"Đổi sang đặt trước",toToday:"Đổi sang hôm nay",itemCount:"Số món",pcs:"{n} món",total:"Tổng cộng",
@@ -231,9 +246,9 @@ var T={
     badPhone:"Vui lòng nhập số điện thoại Đài Loan hợp lệ (10 số, bắt đầu bằng 09).",needTime:"Vui lòng chọn giờ lấy món.",removedItems:"Một số món đã ngừng bán và đã được xóa khỏi giỏ. Vui lòng kiểm tra rồi đặt lại.",
     closedNow:"Xin lỗi, hôm nay đã tạm ngưng nhận đơn. Bạn có thể đặt trước cho {d}.",justSoldOut:"Một số món vừa hết hàng và đã được xóa khỏi giỏ. Vui lòng kiểm tra rồi đặt lại.",
     timePassed:"Giờ lấy món bạn chọn đã qua, vui lòng chọn lại.",sendFail:"Gửi đơn thất bại. Vui lòng thử lại hoặc gọi điện cho quán."},
-  id:{cart:"Keranjang",today:"Ambil hari ini",pre:"Pesan dulu",tomorrow:"Besok ",all:"Semua",
+  id:{closedAll:"&#128683; Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan.<br>Buka lagi pada {d}. Mohon maaf atas ketidaknyamanannya.",closedAllAlert:"Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan. Buka lagi pada {d}.",nextOpen:"Buka lagi: {d}",upcoming:"&#128227; Tutup pada {r}. Tidak menerima pesanan maupun pesan dulu.",preClosed:"Maaf, pesan dulu sedang tidak tersedia. Silakan lihat pengumuman di atas.",cart:"Keranjang",today:"Ambil hari ini",pre:"Pesan dulu",tomorrow:"Besok ",all:"Semua",
     hoursSun:"Hari ini tutup (Minggu) · Bisa pesan untuk Senin",hoursSat:"Buka hari ini 06:30–11:00 (Sabtu)",hoursWk:"Buka hari ini 06:30–13:00 (hari kerja)",
-    closedSun:"Hari ini tutup",closedAll:"&#128683; Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan.<br>Pemesanan dibuka lagi besok. Mohon maaf atas ketidaknyamanannya.",closedAllAlert:"Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan. Silakan kembali besok.",closedToday:"&#128683; Pemesanan hari ini ditutup sementara. Mohon maaf atas ketidaknyamanannya.",cutoff:"Pemesanan hari ini sudah ditutup",switchPre:"Pesan untuk {d}",
+    closedSun:"Hari ini tutup",closedToday:"&#128683; Pemesanan hari ini ditutup sementara. Mohon maaf atas ketidaknyamanannya.",cutoff:"Pemesanan hari ini sudah ditutup",switchPre:"Pesan untuk {d}",
     preNotice:"&#128197; Anda sedang memesan untuk <b>{d}</b>",soldOut:"Habis",hot:"Terlaris",inCart:"{n} di keranjang",addMore:"Tambah lagi",add:"Tambah",
     addons:"Tambahan",sauce:"Saus",qty:"Jumlah",addToCart:"Masukkan keranjang",myOrder:"Pesanan saya",emptyCart:"Keranjang masih kosong, yuk pilih makanan!",
     pickPre:"&#128197; Ambil pesanan: ",pickToday:"&#128338; Ambil hari ini: ",toPre:"Ganti ke pesan dulu",toToday:"Ganti ke hari ini",itemCount:"Jumlah item",pcs:"{n} item",total:"Total",
@@ -349,7 +364,7 @@ var adminClickCount=0;
 var adminClickTimer=null;
 var menuSha="";
 // 每日狀態：存在雲端，日期過了自動失效
-var settings={closedDate:"",soldOut:{}};
+var settings={closedDates:[],soldOut:{}};
 var cartLines=[];           // 每一行：{key,id,sauce,addons:{cheese:true},qty}
 var activeCat=-1;
 var orderMode="today";      // "today" 今天取餐 / "pre" 預訂下一個營業日
@@ -436,17 +451,34 @@ function slotsFor(d,isToday){
   for(var t=start;t<h.close;t+=10)out.push(pad(Math.floor(t/60))+":"+pad(t%60));
   return out;
 }
-function nextBizDay(){
-  var d=startOfDay(new Date());
-  do{d.setDate(d.getDate()+1);}while(d.getDay()===0);
-  return d;
+function tomorrow(){var d=startOfDay(new Date());d.setDate(d.getDate()+1);return d;}
+// 預訂只能訂「明天」（週日可訂週一）
+function nextBizDay(){return tomorrow();}
+/* 公休日：settings.closedDates 存 "YYYY-MM-DD" 清單，可一次設定多天 */
+function closedList(){return settings.closedDates||[];}
+function isClosedOn(d){return closedList().indexOf(dateKey(d))>=0;}
+function isOpenDay(d){return d.getDay()!==0&&!isClosedOn(d);}
+// 今天公休或明天不營業（週日、公休日）時，不開放預訂
+function canPreorder(){return !isClosedToday()&&isOpenDay(tomorrow());}
+function nextOpenDay(){var d=startOfDay(new Date());for(var i=0;i<400;i++){d.setDate(d.getDate()+1);if(isOpenDay(d))break;}return d;}
+function parseKey(k){var a=k.split("-");return new Date(+a[0],a[1]-1,+a[2]);}
+// 把連續的日期合併成區間：[{from,to}]
+function closedRanges(keys){
+  var ks=keys.slice().sort(),out=[];
+  for(var i=0;i<ks.length;i++){
+    var last=out[out.length-1];
+    if(last){var nx=parseKey(last.to);nx.setDate(nx.getDate()+1);if(dateKey(nx)===ks[i]){last.to=ks[i];continue;}}
+    out.push({from:ks[i],to:ks[i]});
+  }
+  return out;
 }
+function rangeText(r,fmt){return r.from===r.to?fmt(parseKey(r.from)):fmt(parseKey(r.from))+"～"+fmt(parseKey(r.to));}
 function preLabel(){
   var nb=nextBizDay();var tmr=startOfDay(new Date());tmr.setDate(tmr.getDate()+1);
   return (dateKey(nb)===dateKey(tmr)?t("tomorrow"):"")+dateLabel(nb);
 }
 function targetDate(){return orderMode==="pre"?nextBizDay():startOfDay(new Date());}
-function isClosedToday(){return settings.closedDate===todayKey();}
+function isClosedToday(){return isClosedOn(new Date());}
 // 店家手動關閉當天：今天取餐和預訂全部停止（週日固定公休不算，仍可預訂週一）
 function fullyClosed(){return !isAdmin&&isClosedToday();}
 function isSoldOutToday(id){return !!(settings.soldOut&&settings.soldOut[id]===todayKey());}
@@ -488,7 +520,7 @@ function applyMenuData(d){
   if(Array.isArray(d.menu)){cats=d.menu;}                 // 舊格式
   else if(d.menu.categories){                              // 新格式
     cats=d.menu.categories;
-    if(d.menu.settings){settings=d.menu.settings;if(!settings.soldOut)settings.soldOut={};}
+    if(d.menu.settings){settings=d.menu.settings;if(!settings.soldOut)settings.soldOut={};normalizeClosed();}
   }
   if(!cats||!cats.length)return;
   var emojiMap=buildEmojiMap();
@@ -500,6 +532,11 @@ function applyMenuData(d){
   menu=cats;menuSha=d.sha||menuSha;
   if(activeCat>=menu.length)activeCat=-1;
 }
+function normalizeClosed(){
+  if(!Array.isArray(settings.closedDates))settings.closedDates=[];
+  if(settings.closedDate){if(settings.closedDates.indexOf(settings.closedDate)<0)settings.closedDates.push(settings.closedDate);}
+  delete settings.closedDate;
+}
 var firstLoad=true;
 function loadMenu(){
   return fetch(MENU_API+"?t="+Date.now(),{cache:"no-store"})
@@ -507,7 +544,7 @@ function loadMenu(){
     .then(function(d){applyMenuData(d);})
     .catch(function(){})
     .then(function(){
-      if(firstLoad){firstLoad=false;if(!modeTouched&&!todayAvailable())orderMode="pre";}
+      if(firstLoad){firstLoad=false;if(!modeTouched&&!todayAvailable()&&canPreorder())orderMode="pre";}
       render();
     });
 }
@@ -524,7 +561,8 @@ function saveMenuToGithub(callback){
   var tk=todayKey();var so={};
   for(var k in settings.soldOut)if(settings.soldOut[k]===tk)so[k]=tk;
   settings.soldOut=so;
-  if(settings.closedDate!==tk)settings.closedDate="";
+  normalizeClosed();
+  settings.closedDates=settings.closedDates.filter(function(k){return k>=tk;}).sort();
   fetch(MENU_API,{method:"PUT",headers:{"Content-Type":"application/json","x-admin-password":adminPwd},body:JSON.stringify({menu:{categories:menu,settings:settings},sha:menuSha})})
   .then(function(r){
     return r.json().catch(function(){return {};}).then(function(d){
@@ -587,11 +625,48 @@ function checkPwd(){
 }
 function closePwd(){document.getElementById("pwd-overlay").style.display="none";}
 function toggleClose(){
-  var closing=!isClosedToday();
+  var closing=!isClosedToday();var tk=todayKey();
   if(closing&&!confirm("確定關閉今天的點餐？\n（今天客人無法點餐，也無法預訂，明天會自動恢復）"))return;
-  settings.closedDate=closing?todayKey():"";
+  normalizeClosed();
+  if(closing)settings.closedDates.push(tk);
+  else settings.closedDates=settings.closedDates.filter(function(k){return k!==tk;});
   render();
   saveMenuToGithub();
+}
+function openHoliday(){
+  var tk=todayKey();
+  ["hol-start","hol-end"].forEach(function(id){var e=document.getElementById(id);e.value="";e.min=tk;});
+  renderHolidayList();showPanel("holiday-panel");
+}
+function renderHolidayList(){
+  var tk=todayKey();
+  var rs=closedRanges(closedList().filter(function(k){return k>=tk;}));
+  var h="";
+  if(!rs.length)h='<div style="font-size:13px;color:#999;padding:6px 0">目前沒有設定公休日</div>';
+  rs.forEach(function(r){
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e3f2e0;font-size:14px;color:#1a3a1a"><span>'+rangeText(r,dateLabelZh)+'</span><button class="btn-del" onclick="removeHoliday(\''+r.from+'\',\''+r.to+'\')">取消</button></div>';
+  });
+  document.getElementById("hol-list").innerHTML=h;
+}
+function addHoliday(){
+  var a=document.getElementById("hol-start").value;var b=document.getElementById("hol-end").value||a;
+  var tk=todayKey();
+  if(!a){alert("請選擇開始日期");return;}
+  if(a<tk){alert("不能設定已經過去的日期");return;}
+  if(b<a){alert("結束日期不能早於開始日期");return;}
+  var d=parseKey(a),end=parseKey(b),add=[];
+  while(dateKey(d)<=dateKey(end)){add.push(dateKey(d));d.setDate(d.getDate()+1);if(add.length>60){alert("一次最多設定 60 天");return;}}
+  if(add.indexOf(tk)>=0&&!confirm("公休日包含今天，確定要馬上關閉今天的點餐嗎？"))return;
+  normalizeClosed();
+  add.forEach(function(k){if(settings.closedDates.indexOf(k)<0)settings.closedDates.push(k);});
+  settings.closedDates.sort();
+  document.getElementById("hol-start").value="";document.getElementById("hol-end").value="";
+  render();renderHolidayList();saveMenuToGithub();
+}
+function removeHoliday(from,to){
+  if(!confirm("確定取消 "+rangeText({from:from,to:to},dateLabelZh)+" 的公休？"))return;
+  settings.closedDates=closedList().filter(function(k){return k<from||k>to;});
+  render();renderHolidayList();saveMenuToGithub();
 }
 function exitAdmin(){isAdmin=false;adminPwd="";setSaveStatus("");document.getElementById("admin-bar").style.display="none";render();}
 
@@ -748,6 +823,7 @@ function confirmOpt(){
 /* ========== 畫面 ========== */
 function setCat(i){activeCat=i;render();}
 function setMode(m){
+  if(m==="pre"&&!canPreorder())return;
   modeTouched=true;orderMode=m;
   if(m==="today"){
     var before=cartLines.length;
@@ -759,18 +835,18 @@ function setMode(m){
 }
 function showPanel(id){document.getElementById("overlay").style.display="block";document.getElementById(id).style.display="block";}
 function openCart(){
-  if(fullyClosed()){alert(t("closedAllAlert"));return;}
+  if(fullyClosed()){alert(t("closedAllAlert",{d:dateLabel(nextOpenDay())}));return;}
   if(!isAdmin&&orderMode==="today"&&!todayAvailable()){
-    alert(t("cantOrderToday",{d:preLabel()}));return;
+    alert(canPreorder()?t("cantOrderToday",{d:preLabel()}):t("cutoff")+"\n"+t("nextOpen",{d:dateLabel(nextOpenDay())}));return;
   }
   showPanel("cart-panel");renderCart();
 }
 function closePanel(){
   document.getElementById("overlay").style.display="none";
-  ["cart-panel","opt-panel","add-item-panel","add-cat-panel"].forEach(function(id){document.getElementById(id).style.display="none";});
+  ["cart-panel","opt-panel","add-item-panel","add-cat-panel","holiday-panel"].forEach(function(id){document.getElementById(id).style.display="none";});
 }
 function closeSuccess(){document.getElementById("success-overlay").style.display="none";}
-function render(){applyStaticText();renderTabs();renderModeBar();renderNotice();renderAdminBar();renderMenu();renderCount();}
+function render(){if(orderMode==="pre"&&!canPreorder())orderMode="today";applyStaticText();renderTabs();renderModeBar();renderNotice();renderHolidayNotice();renderAdminBar();renderMenu();renderCount();}
 
 function renderTabs(){
   var h='<button class="cat-tab '+(activeCat===-1?'active':'')+'" onclick="setCat(-1)">'+t("all")+'</button>';
@@ -781,26 +857,34 @@ function renderModeBar(){
   if(fullyClosed()){document.getElementById("mode-tabs").innerHTML="";return;}
   var td=startOfDay(new Date());
   var h='<button class="mode-tab '+(orderMode==="today"?'active':'')+'" onclick="setMode(\'today\')">'+t("today")+'<br><small>'+dateLabel(td)+'</small></button>';
-  h+='<button class="mode-tab '+(orderMode==="pre"?'active':'')+'" onclick="setMode(\'pre\')">'+t("pre")+'<br><small>'+preLabel()+'</small></button>';
+  if(canPreorder())h+='<button class="mode-tab '+(orderMode==="pre"?'active':'')+'" onclick="setMode(\'pre\')">'+t("pre")+'<br><small>'+preLabel()+'</small></button>';
   document.getElementById("mode-tabs").innerHTML=h;
 }
 function renderNotice(){
   var el=document.getElementById("notice");
   if(fullyClosed()){
-    el.className="notice closed";el.innerHTML=t("closedAll");el.style.display="block";
+    el.className="notice closed";el.innerHTML=t("closedAll",{d:dateLabel(nextOpenDay())});el.style.display="block";
   } else if(orderMode==="today"&&!todayAvailable()){
     var reason;
     if(new Date().getDay()===0)reason=t("closedSun");
     else if(isClosedToday())reason=t("closedToday");
     else reason=t("cutoff");
     el.className="notice closed";
-    el.innerHTML=reason+'<br><button onclick="setMode(\'pre\')">'+t("switchPre",{d:preLabel()})+'</button>';
+    el.innerHTML=reason+(canPreorder()?'<br><button onclick="setMode(\'pre\')">'+t("switchPre",{d:preLabel()})+'</button>':'<br>'+t("nextOpen",{d:dateLabel(nextOpenDay())}));
     el.style.display="block";
   } else if(orderMode==="pre"){
     el.className="notice pre";
     el.innerHTML=t("preNotice",{d:preLabel()});
     el.style.display="block";
   } else {el.style.display="none";}
+}
+function renderHolidayNotice(){
+  var el=document.getElementById("holiday-notice");
+  var tk=todayKey();var lim=startOfDay(new Date());lim.setDate(lim.getDate()+14);var lk=dateKey(lim);
+  var up=closedList().filter(function(k){return k>tk&&k<=lk;});
+  if(isClosedToday()||!up.length){el.style.display="none";return;}
+  el.innerHTML=t("upcoming",{r:closedRanges(up).map(function(r){return rangeText(r,dateLabel);}).join("、")});
+  el.style.display="block";
 }
 function renderAdminBar(){
   var b=document.getElementById("close-btn-toggle");
@@ -877,7 +961,7 @@ function renderCart(){
   if(cartLines.length===0){body.innerHTML='<div class="empty-cart">'+t("emptyCart")+'</div>';return;}
   var td=targetDate();var h="";
   h+='<div class="pickup-info"><span>'+(orderMode==="pre"?t("pickPre"):t("pickToday"))+dateLabel(td)+'</span>';
-  if(orderMode==="today")h+='<button class="link-btn" onclick="setMode(\'pre\')">'+t("toPre")+'</button>';
+  if(orderMode==="today"&&canPreorder())h+='<button class="link-btn" onclick="setMode(\'pre\')">'+t("toPre")+'</button>';
   else if(todayAvailable())h+='<button class="link-btn" onclick="setMode(\'today\')">'+t("toToday")+'</button>';
   h+='</div>';
   var tc=0,tp=0;
@@ -926,7 +1010,8 @@ function placeOrder(){
     var imap=buildImap();
     var missing=cartLines.filter(function(l){return !imap[l.id];});
     if(missing.length){removeLinesOf(missing.map(function(l){return l.id;}));renderCount();renderCart();alert(t("removedItems"));return;}
-    if(isClosedToday()){closePanel();render();alert(t("closedAllAlert"));return;}
+    if(isClosedToday()){closePanel();render();alert(t("closedAllAlert",{d:dateLabel(nextOpenDay())}));return;}
+    if(mode==="pre"&&!canPreorder()){closePanel();render();alert(t("preClosed"));return;}
     if(mode==="today"){
       var soldIds=cartLines.filter(function(l){return isSoldOutToday(l.id);}).map(function(l){return l.id;});
       if(soldIds.length){removeLinesOf(soldIds);renderCount();renderMenu();renderCart();alert(t("justSoldOut"));return;}
@@ -978,7 +1063,7 @@ function applyStaticText(){
   var L=curLang();
   document.documentElement.lang={zh:"zh-TW",en:"en",vi:"vi",id:"id"}[L];
   var day=new Date().getDay();
-  document.getElementById("biz-hours").textContent=fullyClosed()?t("closedSun"):day===0?t("hoursSun"):(day===6?t("hoursSat"):t("hoursWk"));
+  document.getElementById("biz-hours").textContent=fullyClosed()?t("closedSun"):day===0?(canPreorder()?t("hoursSun"):t("closedSun")):(day===6?t("hoursSat"):t("hoursWk"));
   document.getElementById("cart-label").textContent=t("cart");
   document.getElementById("cart-title").textContent=t("myOrder");
   document.getElementById("success-btn").textContent=t("continueBtn");
@@ -987,7 +1072,7 @@ function applyStaticText(){
   sel.value=lang;
   sel.style.display=isAdmin?"none":"";
 }
-if(!todayAvailable())orderMode="pre";
+if(!todayAvailable()&&canPreorder())orderMode="pre";
 render();
 loadMenu();
 </script>
