@@ -67,6 +67,16 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
 .btn-uso{background:#4a9e4a;}
 .btn-edit{border:none;border-radius:20px;padding:4px 10px;font-size:11px;cursor:pointer;background:#3b7dd8;color:#fff;}
 .btn-del{border:none;border-radius:20px;padding:4px 10px;font-size:11px;cursor:pointer;background:#e53e3e;color:#fff;}
+.wheel-entry{display:block;width:100%;margin:4px 0 6px;background:linear-gradient(135deg,#fff3cd,#ffe08a);color:#7a5a00;border:2px dashed #e0b000;border-radius:14px;padding:12px;font-size:15px;font-weight:700;cursor:pointer;}
+.wheel-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;}
+.wheel-cats button{flex-shrink:0;border:1px solid #a8d8a8;background:#f0f7f0;color:#2d6a2d;border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap;}
+.wheel-cats button.on{background:#2d6a2d;color:#fff;border-color:#2d6a2d;}
+.wheel-wrap{position:relative;width:280px;height:280px;margin:14px auto 4px;}
+.wheel-wrap canvas{width:280px;height:280px;border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform 4s cubic-bezier(.17,.67,.12,1);}
+.wheel-pin{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #e53e3e;z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));}
+.wheel-hub{position:absolute;top:50%;left:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#fff;border:3px solid #2d6a2d;color:#2d6a2d;font-weight:700;font-size:15px;cursor:pointer;z-index:2;}
+.wheel-result{text-align:center;margin-top:10px;min-height:20px;}
+.wheel-result .wr-name{font-family:'Noto Serif TC',serif;font-size:20px;font-weight:700;color:#1a3a1a;margin:4px 0;}
 .overlay{position:fixed;inset:0;background:rgba(26,58,26,0.5);z-index:200;display:none;}
 .panel{position:fixed;bottom:0;left:0;right:0;background:#fff;border-radius:20px 20px 0 0;padding:18px 18px 30px;z-index:201;max-height:85vh;overflow-y:auto;display:none;}
 .panel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #d4ecd4;}
@@ -176,6 +186,12 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
   <div id="hol-list"></div>
   <button class="cancel-btn" onclick="closePanel()">關閉</button>
 </div>
+<div class="panel" id="wheel-panel">
+  <div class="panel-header"><div class="panel-title" id="wheel-title">今天吃什麼？</div><button class="close-btn" onclick="closePanel()">X</button></div>
+  <div class="wheel-cats" id="wheel-cats"></div>
+  <div class="wheel-wrap"><div class="wheel-pin"></div><canvas id="wheel-canvas" width="560" height="560"></canvas><button class="wheel-hub" id="wheel-hub" onclick="spinWheel()">轉！</button></div>
+  <div class="wheel-result" id="wheel-result"></div>
+</div>
 <div class="success-overlay" id="success-overlay">
   <div class="success-box">
     <div class="success-icon">&#x1F389;</div>
@@ -204,7 +220,7 @@ body{font-family:'Noto Sans TC',sans-serif;background:#f0f7f0;color:#1a3a1a;}
      在後台改了中文名稱或描述後，該欄會自動改回顯示中文，不會出現過時的翻譯 */
 var LANGS=[["zh","中文"],["en","English"],["vi","Tiếng Việt"],["id","Bahasa Indonesia"]];
 var T={
-  zh:{closedAll:"&#128683; 今日公休，暫停所有點餐（包含預訂）<br>{d} 恢復營業，造成不便敬請見諒",closedAllAlert:"今日公休，暫停所有點餐（包含預訂），{d} 恢復營業，謝謝！",nextOpen:"下次營業日：{d}",upcoming:"&#128227; 公休公告：{r} 公休，暫停點餐與預訂",preClosed:"很抱歉，目前無法預訂，請查看網站上方的公告。",cart:"購物車",today:"今天取餐",pre:"預訂",tomorrow:"明天 ",all:"全部",
+  zh:{wheelBtn:"&#127905; 不知道吃什麼？轉一下！",wheelTitle:"今天吃什麼？",spin:"轉！",spinAgain:"再轉一次",wheelGot:"就決定是你了！",wheelEmpty:"這個分類目前沒有可以點的餐點",allFood:"全部餐點",closedAll:"&#128683; 今日公休，暫停所有點餐（包含預訂）<br>{d} 恢復營業，造成不便敬請見諒",closedAllAlert:"今日公休，暫停所有點餐（包含預訂），{d} 恢復營業，謝謝！",nextOpen:"下次營業日：{d}",upcoming:"&#128227; 公休公告：{r} 公休，暫停點餐與預訂",preClosed:"很抱歉，目前無法預訂，請查看網站上方的公告。",cart:"購物車",today:"今天取餐",pre:"預訂",tomorrow:"明天 ",all:"全部",
     hoursSun:"今日公休（週日）・可預訂週一",hoursSat:"今日營業：06:30-11:00（週六）",hoursWk:"今日營業：06:30-13:00（平日）",
     closedSun:"今日公休",closedToday:"&#128683; 今日暫停點餐，造成不便敬請見諒",cutoff:"今日點餐已截止",switchPre:"改為預訂 {d}",
     preNotice:"&#128197; 您正在預訂 <b>{d}</b> 的餐點",soldOut:"售完",hot:"熱銷",inCart:"已點 {n} 份",addMore:"再加一份",add:"加入",
@@ -218,7 +234,7 @@ var T={
     badPhone:"請輸入正確的手機號碼（09 開頭共 10 碼）",needTime:"請選擇取餐時間！",removedItems:"部分餐點已下架，已從購物車移除，請確認後再下單。",
     closedNow:"很抱歉，今日已暫停點餐，可改為預訂 {d}。",justSoldOut:"部分餐點剛剛售完，已從購物車移除，請確認後再下單。",
     timePassed:"您選的取餐時間已經過了，請重新選擇。",sendFail:"訂單送出失敗，請再試一次，或直接致電店家點餐。"},
-  en:{closedAll:"&#128683; Closed today. All ordering, including pre-orders, is paused.<br>We reopen on {d}. Sorry for the inconvenience.",closedAllAlert:"We are closed today. All ordering, including pre-orders, is paused. We reopen on {d}.",nextOpen:"Next open day: {d}",upcoming:"&#128227; Closed on {r}. No orders or pre-orders on these days.",preClosed:"Sorry, pre-orders are not available right now. Please check the notice at the top.",cart:"Cart",today:"Pick up today",pre:"Pre-order",tomorrow:"Tomorrow ",all:"All",
+  en:{wheelBtn:"&#127905; Can't decide? Spin the wheel!",wheelTitle:"What should I eat?",spin:"Spin!",spinAgain:"Spin again",wheelGot:"You got:",wheelEmpty:"Nothing available in this category right now",allFood:"All food",closedAll:"&#128683; Closed today. All ordering, including pre-orders, is paused.<br>We reopen on {d}. Sorry for the inconvenience.",closedAllAlert:"We are closed today. All ordering, including pre-orders, is paused. We reopen on {d}.",nextOpen:"Next open day: {d}",upcoming:"&#128227; Closed on {r}. No orders or pre-orders on these days.",preClosed:"Sorry, pre-orders are not available right now. Please check the notice at the top.",cart:"Cart",today:"Pick up today",pre:"Pre-order",tomorrow:"Tomorrow ",all:"All",
     hoursSun:"Closed today (Sun) · Pre-order for Monday",hoursSat:"Open today 06:30–11:00 (Sat)",hoursWk:"Open today 06:30–13:00 (weekdays)",
     closedSun:"Closed today",closedToday:"&#128683; Ordering is paused today. Sorry for the inconvenience.",cutoff:"Ordering for today has closed",switchPre:"Pre-order for {d}",
     preNotice:"&#128197; You are pre-ordering for <b>{d}</b>",soldOut:"Sold out",hot:"Popular",inCart:"{n} in cart",addMore:"Add another",add:"Add",
@@ -232,7 +248,7 @@ var T={
     badPhone:"Please enter a valid Taiwan mobile number (10 digits starting with 09).",needTime:"Please choose a pickup time.",removedItems:"Some items are no longer available and were removed from your cart. Please check and order again.",
     closedNow:"Sorry, ordering is paused for today. You can pre-order for {d}.",justSoldOut:"Some items just sold out and were removed from your cart. Please check and order again.",
     timePassed:"The pickup time you chose has passed. Please choose another.",sendFail:"Your order couldn't be sent. Please try again, or call the shop to order."},
-  vi:{closedAll:"&#128683; Hôm nay nghỉ, tạm ngưng nhận mọi đơn, kể cả đặt trước.<br>Mở cửa lại vào {d}. Xin lỗi vì sự bất tiện.",closedAllAlert:"Hôm nay nghỉ, tạm ngưng nhận mọi đơn kể cả đặt trước. Mở cửa lại vào {d}.",nextOpen:"Ngày mở cửa tiếp theo: {d}",upcoming:"&#128227; Nghỉ vào {r}, tạm ngưng nhận đơn và đặt trước.",preClosed:"Xin lỗi, hiện không nhận đặt trước. Vui lòng xem thông báo phía trên.",cart:"Giỏ hàng",today:"Lấy hôm nay",pre:"Đặt trước",tomorrow:"Ngày mai ",all:"Tất cả",
+  vi:{wheelBtn:"&#127905; Chưa biết ăn gì? Quay thử!",wheelTitle:"Hôm nay ăn gì?",spin:"Quay!",spinAgain:"Quay lại",wheelGot:"Món của bạn:",wheelEmpty:"Hiện không có món nào trong mục này",allFood:"Tất cả món ăn",closedAll:"&#128683; Hôm nay nghỉ, tạm ngưng nhận mọi đơn, kể cả đặt trước.<br>Mở cửa lại vào {d}. Xin lỗi vì sự bất tiện.",closedAllAlert:"Hôm nay nghỉ, tạm ngưng nhận mọi đơn kể cả đặt trước. Mở cửa lại vào {d}.",nextOpen:"Ngày mở cửa tiếp theo: {d}",upcoming:"&#128227; Nghỉ vào {r}, tạm ngưng nhận đơn và đặt trước.",preClosed:"Xin lỗi, hiện không nhận đặt trước. Vui lòng xem thông báo phía trên.",cart:"Giỏ hàng",today:"Lấy hôm nay",pre:"Đặt trước",tomorrow:"Ngày mai ",all:"Tất cả",
     hoursSun:"Hôm nay nghỉ (CN) · Có thể đặt trước cho thứ Hai",hoursSat:"Hôm nay mở cửa 06:30–11:00 (T7)",hoursWk:"Hôm nay mở cửa 06:30–13:00 (ngày thường)",
     closedSun:"Hôm nay nghỉ",closedToday:"&#128683; Hôm nay tạm ngưng nhận đơn, xin lỗi vì sự bất tiện.",cutoff:"Đã hết giờ đặt món hôm nay",switchPre:"Đặt trước cho {d}",
     preNotice:"&#128197; Bạn đang đặt trước món cho <b>{d}</b>",soldOut:"Hết hàng",hot:"Bán chạy",inCart:"Đã chọn {n} phần",addMore:"Thêm phần nữa",add:"Thêm",
@@ -246,7 +262,7 @@ var T={
     badPhone:"Vui lòng nhập số điện thoại Đài Loan hợp lệ (10 số, bắt đầu bằng 09).",needTime:"Vui lòng chọn giờ lấy món.",removedItems:"Một số món đã ngừng bán và đã được xóa khỏi giỏ. Vui lòng kiểm tra rồi đặt lại.",
     closedNow:"Xin lỗi, hôm nay đã tạm ngưng nhận đơn. Bạn có thể đặt trước cho {d}.",justSoldOut:"Một số món vừa hết hàng và đã được xóa khỏi giỏ. Vui lòng kiểm tra rồi đặt lại.",
     timePassed:"Giờ lấy món bạn chọn đã qua, vui lòng chọn lại.",sendFail:"Gửi đơn thất bại. Vui lòng thử lại hoặc gọi điện cho quán."},
-  id:{closedAll:"&#128683; Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan.<br>Buka lagi pada {d}. Mohon maaf atas ketidaknyamanannya.",closedAllAlert:"Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan. Buka lagi pada {d}.",nextOpen:"Buka lagi: {d}",upcoming:"&#128227; Tutup pada {r}. Tidak menerima pesanan maupun pesan dulu.",preClosed:"Maaf, pesan dulu sedang tidak tersedia. Silakan lihat pengumuman di atas.",cart:"Keranjang",today:"Ambil hari ini",pre:"Pesan dulu",tomorrow:"Besok ",all:"Semua",
+  id:{wheelBtn:"&#127905; Bingung mau makan apa? Putar!",wheelTitle:"Makan apa hari ini?",spin:"Putar!",spinAgain:"Putar lagi",wheelGot:"Kamu dapat:",wheelEmpty:"Belum ada menu yang tersedia di kategori ini",allFood:"Semua makanan",closedAll:"&#128683; Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan.<br>Buka lagi pada {d}. Mohon maaf atas ketidaknyamanannya.",closedAllAlert:"Hari ini tutup. Semua pemesanan, termasuk pesan dulu, dihentikan. Buka lagi pada {d}.",nextOpen:"Buka lagi: {d}",upcoming:"&#128227; Tutup pada {r}. Tidak menerima pesanan maupun pesan dulu.",preClosed:"Maaf, pesan dulu sedang tidak tersedia. Silakan lihat pengumuman di atas.",cart:"Keranjang",today:"Ambil hari ini",pre:"Pesan dulu",tomorrow:"Besok ",all:"Semua",
     hoursSun:"Hari ini tutup (Minggu) · Bisa pesan untuk Senin",hoursSat:"Buka hari ini 06:30–11:00 (Sabtu)",hoursWk:"Buka hari ini 06:30–13:00 (hari kerja)",
     closedSun:"Hari ini tutup",closedToday:"&#128683; Pemesanan hari ini ditutup sementara. Mohon maaf atas ketidaknyamanannya.",cutoff:"Pemesanan hari ini sudah ditutup",switchPre:"Pesan untuk {d}",
     preNotice:"&#128197; Anda sedang memesan untuk <b>{d}</b>",soldOut:"Habis",hot:"Terlaris",inCart:"{n} di keranjang",addMore:"Tambah lagi",add:"Tambah",
@@ -820,6 +836,89 @@ function confirmOpt(){
   opt=null;closePanel();render();
 }
 
+/* ========== 轉盤：不知道吃什麼？ ==========
+   每次從可點的餐點中隨機挑最多 8 項放上轉盤；售完的不會出現。
+   「全部餐點」不含飲品分類（分類名稱有「飲」字的）。 */
+var wheel={cat:-1,items:[],rot:0,spinning:false};
+var WHEEL_COLORS=["#2d6a2d","#7cc47c","#4a9e4a","#c8f0a0","#3b8a3b","#a8d8a8","#5aae5a","#e3f2e0"];
+function isDrinkCat(sec){return /飲/.test(sec.cat);}
+function wheelPool(){
+  var secs=wheel.cat===-1?menu.filter(function(s){return !isDrinkCat(s);}):[menu[wheel.cat]];
+  var out=[];
+  secs.forEach(function(sec){if(sec)sec.items.forEach(function(it){if(!itemBlocked(it.id))out.push(it);});});
+  return out;
+}
+function openWheel(){
+  if(fullyClosed())return;
+  if(wheel.cat>=menu.length)wheel.cat=-1;
+  document.getElementById("wheel-title").textContent=t("wheelTitle");
+  document.getElementById("wheel-hub").textContent=t("spin");
+  showPanel("wheel-panel");setWheelCat(wheel.cat);
+}
+function setWheelCat(c){
+  if(wheel.spinning)return;
+  wheel.cat=c;
+  var h='<button class="'+(c===-1?'on':'')+'" onclick="setWheelCat(-1)">'+t("allFood")+'</button>';
+  for(var i=0;i<menu.length;i++)h+='<button class="'+(c===i?'on':'')+'" onclick="setWheelCat('+i+')">'+catName(menu[i].cat)+'</button>';
+  document.getElementById("wheel-cats").innerHTML=h;
+  newWheel();
+}
+function newWheel(){
+  var pool=wheelPool().slice();
+  for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=pool[i];pool[i]=pool[j];pool[j]=x;}
+  wheel.items=pool.slice(0,8);
+  document.getElementById("wheel-result").innerHTML=wheel.items.length?"":'<div style="color:#999;font-size:14px">'+t("wheelEmpty")+'</div>';
+  document.getElementById("wheel-hub").disabled=!wheel.items.length;
+  drawWheel();
+}
+function drawWheel(){
+  var cv=document.getElementById("wheel-canvas");var ctx=cv.getContext("2d");
+  var n=wheel.items.length,R=cv.width/2;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(!n){ctx.fillStyle="#e3f2e0";ctx.beginPath();ctx.arc(R,R,R,0,Math.PI*2);ctx.fill();return;}
+  var seg=Math.PI*2/n;
+  for(var i=0;i<n;i++){
+    var a0=-Math.PI/2+i*seg;
+    var col=WHEEL_COLORS[(n%2&&i===n-1&&n>1)?1:i%WHEEL_COLORS.length];
+    ctx.fillStyle=n===1?"#4a9e4a":col;
+    ctx.beginPath();ctx.moveTo(R,R);ctx.arc(R,R,R,a0,a0+seg);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();
+    ctx.save();ctx.translate(R,R);ctx.rotate(a0+seg/2);
+    var dark=["#c8f0a0","#a8d8a8","#e3f2e0","#7cc47c"].indexOf(ctx.fillStyle)>=0;
+    ctx.fillStyle=dark?"#1a3a1a":"#fff";ctx.textAlign="right";ctx.textBaseline="middle";
+    // 字太長就縮小，還是放不下才截斷，避免蓋到中間的按鈕
+    var name=itemName(wheel.items[i]);var maxW=R-22-78;var fs=n>6?26:30;
+    ctx.font="bold "+fs+"px 'Noto Sans TC',sans-serif";
+    while(ctx.measureText(name).width>maxW&&fs>17){fs--;ctx.font="bold "+fs+"px 'Noto Sans TC',sans-serif";}
+    while(ctx.measureText(name).width>maxW&&name.length>2)name=name.slice(0,-2)+"…";
+    ctx.fillText(name,R-22,0);ctx.restore();
+  }
+}
+function spinWheel(){
+  var n=wheel.items.length;if(!n||wheel.spinning)return;
+  var res=document.getElementById("wheel-result");
+  if(res.getAttribute("data-done")){res.removeAttribute("data-done");newWheel();n=wheel.items.length;if(!n)return;}
+  wheel.spinning=true;res.innerHTML="";
+  var w=Math.floor(Math.random()*n);var segDeg=360/n;
+  var jitter=(Math.random()-0.5)*segDeg*0.6;
+  var target=(360-(w+0.5)*segDeg+jitter+360)%360;
+  wheel.rot=wheel.rot-(wheel.rot%360)+360*5+target;
+  document.getElementById("wheel-canvas").style.transform="rotate("+wheel.rot+"deg)";
+  setTimeout(function(){
+    wheel.spinning=false;
+    var it=wheel.items[w];
+    res.setAttribute("data-done","1");
+    res.innerHTML='<div style="font-size:13px;color:#5a7a5a">'+t("wheelGot")+'</div><div class="wr-name">'+itemName(it)+'　$'+it.price+'</div>'
+      +'<button class="order-btn" style="margin-top:6px" onclick="wheelAdd('+it.id+')">'+t("addToCart")+'</button>'
+      +'<button class="cancel-btn" onclick="spinWheel()">'+t("spinAgain")+'</button>';
+  },4100);
+}
+function wheelAdd(id){
+  closePanel();
+  if(hasOptions(id)){addItem(id);return;}
+  addItem(id);openCart();
+}
+
 /* ========== 畫面 ========== */
 function setCat(i){activeCat=i;render();}
 function setMode(m){
@@ -843,7 +942,7 @@ function openCart(){
 }
 function closePanel(){
   document.getElementById("overlay").style.display="none";
-  ["cart-panel","opt-panel","add-item-panel","add-cat-panel","holiday-panel"].forEach(function(id){document.getElementById(id).style.display="none";});
+  ["cart-panel","opt-panel","add-item-panel","add-cat-panel","holiday-panel","wheel-panel"].forEach(function(id){document.getElementById(id).style.display="none";});
 }
 function closeSuccess(){document.getElementById("success-overlay").style.display="none";}
 function render(){if(orderMode==="pre"&&!canPreorder())orderMode="today";applyStaticText();renderTabs();renderModeBar();renderNotice();renderHolidayNotice();renderAdminBar();renderMenu();renderCount();}
@@ -907,6 +1006,7 @@ function imgHtml(it){
 function renderMenu(){
   var list=activeCat===-1?menu:[menu[activeCat]];
   var h="";
+  if(!isAdmin&&!fullyClosed())h+='<button class="wheel-entry" onclick="openWheel()">'+t("wheelBtn")+'</button>';
   for(var si=0;si<list.length;si++){
     var sec=list[si];var ci=menu.indexOf(sec);
     h+='<div class="section-title">'+catName(sec.cat);
